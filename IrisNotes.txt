@@ -1,0 +1,12 @@
+cd /mnt/c/Users/nolfm/Documents/COMP4770/PokemonShowdownRL
+
+cd /mnt/c
+cd Users
+cd nolfm
+cd Documents
+cd COMP4770
+cd PokemonShowdownRL
+
+pwd (to check)
+ls (to check)
+
