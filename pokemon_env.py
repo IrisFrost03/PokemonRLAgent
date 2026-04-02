@@ -3,31 +3,76 @@ from gym import spaces
 import numpy as np
 
 class PokemonEnv(gym.Env):
-    def __init__(self, verbose=False):
+    def __init__(self, verbose=True):
         super().__init__()
         # Observation: your HP, opponent HP, 4 move powers
-        self.observation_space = spaces.Box(low=0, high=1, shape=(6,), dtype=np.float32)
-
-        self.player_name = "Milotic"
-        self.player_type = "Water"
-        self.opponent_name = "Charizard"
-        self.opponent_type = "Fire"
+        self.observation_space = spaces.Box(low=0, high=1, shape=(9,), dtype=np.float32)  # FIXED: was (6,)
 
 
-        # ADDED ACCURACY and MOVE_TYPE and PP to ensure randomness
-        self.move_data = [  #Milotic
-            {"name": "Scald", "power": 0.8, "accuracy": 1.0, "move_type": "water", "pp":15},
-            {"name": "Body Slam", "power": 0.85, "accuracy": 1.0, "move_type": "normal", "pp":15},
-            {"name": "Skitter Smack", "power": 0.7, "accuracy": 0.9, "move_type": "poison", "pp":10},
-            {"name": "Ice Beam", "power": 0.9, "accuracy": 1.0, "move_type": "ice", "pp":10},
+        # LIST OF POSSIBLE OPPONENTS
+        self.pokemon_pool = [
+            {
+                "name": "Charizard",
+                "type": "fire",
+                "hp": 78,
+                "moves": [
+                    {"name": "Flamethrower", "power": 90, "accuracy": 1.0, "move_type": "fire", "pp":15},
+                    {"name": "Solar Beam", "power": 120, "accuracy": 1.0, "move_type": "grass", "pp":10},
+                    {"name": "Earthquake", "power": 100, "accuracy": 1.0, "move_type": "ground", "pp":10},
+                    {"name": "Dragon Claw", "power": 80, "accuracy": 1.0, "move_type": "dragon", "pp":15},
+                ]
+            },
+            {
+                "name": "Jolteon",
+                "type": "electric",
+                "hp": 65,
+                "moves": [
+                    {"name": "Thunderbolt", "power": 90, "accuracy": 1.0, "move_type": "electric", "pp":15},
+                    {"name": "Thunder", "power": 110, "accuracy": 0.7, "move_type": "electric", "pp":10},
+                    {"name": "Shadow Ball", "power": 80, "accuracy": 1.0, "move_type": "ghost", "pp":15},
+                    {"name": "Double Kick", "power": 60, "accuracy": 1.0, "move_type": "fighting", "pp":30},
+                ]
+            },
+            {
+                "name": "Venusaur",
+                "type": "grass",
+                "hp": 80,
+                "moves": [
+                    {"name": "Solar Beam", "power": 120, "accuracy": 1.0, "move_type": "grass", "pp":10},
+                    {"name": "Sludge Bomb", "power": 90, "accuracy": 1.0, "move_type": "poison", "pp":10},
+                    {"name": "Earthquake", "power": 100, "accuracy": 1.0, "move_type": "ground", "pp":10},
+                    {"name": "Tackle", "power": 40, "accuracy": 1.0, "move_type": "normal", "pp":35},
+                ]
+            },
+            {
+                "name": "Milotic",
+                "type": "water",
+                "hp": 80,
+                "moves": [
+                    {"name": "Scald", "power": 80, "accuracy": 1.0, "move_type": "water", "pp":15},
+                    {"name": "Body Slam", "power": 85, "accuracy": 1.0, "move_type": "normal", "pp":15},
+                    {"name": "Skitter Smack", "power": 70, "accuracy": 90, "move_type": "poison", "pp":10},
+                    {"name": "Ice Beam", "power": 90, "accuracy": 1.0, "move_type": "ice", "pp":10},
+                ]
+            }
         ]
 
-        self.opponent_move_data = [ #Char
-            {"name": "Flamethrower", "power": 0.9, "accuracy": 1.0, "move_type": "fire", "pp":15},
-            {"name": "Solar Beam", "power": 1.2, "accuracy": 0.8, "move_type": "grass", "pp":10},
-            {"name": "Earthquake", "power": 1.0, "accuracy": 1.0, "move_type": "ground", "pp":10},
-            {"name": "Dragon Claw", "power": 0.8, "accuracy": 0.7, "move_type": "dragon", "pp":15},
-        ]
+
+        all_types_set = set()
+
+        for p in self.pokemon_pool:
+            all_types_set.add(p["type"])
+            for m in p["moves"]:
+                all_types_set.add(m["move_type"])
+
+        self.all_types = sorted(list(all_types_set))
+        self.type_to_id = {t: i for i, t in enumerate(self.all_types)}
+
+        # NAME ENCODING
+        self.all_names = [p["name"] for p in self.pokemon_pool]
+        self.name_to_id = {n: i for i, n in enumerate(self.all_names)}
+
+
         
         self.type_chart = { #Type chart dictionary (attacker left, defender right)
             "normal": {"rock": 0.5,"ghost": 0.0,"steel": 0.5},
@@ -54,37 +99,71 @@ class PokemonEnv(gym.Env):
         # Action: choose move 0-3
         self.action_space = spaces.Discrete(4)
 
-        # Verbose flag to control printing (so training doesn’t spam)
+        # Verbose flag to control printing (so training doesn't spam)
         self.verbose = verbose
 
         self.reset()
 
+    
     def reset(self):
-        self.player_hp = .96
-        self.opponent_hp = .78
         self.done = False
 
+        # RANDOM PLAYER
+        player = np.random.choice(self.pokemon_pool)
 
-        #Resets the PP each battle
+        # RANDOM OPPONENT (different)
+        opponent = np.random.choice(self.pokemon_pool)
+        while opponent["name"] == player["name"]:
+            opponent = np.random.choice(self.pokemon_pool)
+
+        # PLAYER SETUP
+        self.player_name = player["name"]
+        self.player_type = player["type"]
+        self.move_data = player["moves"]
+        self.player_max_hp = player["hp"]
+        self.player_hp = self.player_max_hp
+
+        # OPPONENT SETUP
+        self.opponent_name = opponent["name"]
+        self.opponent_type = opponent["type"]
+        self.opponent_move_data = opponent["moves"]
+        self.opponent_max_hp = opponent["hp"]
+        self.opponent_hp = self.opponent_max_hp
+
+        # RESET PP
         self.current_pp = [move["pp"] for move in self.move_data]
         self.opponent_pp = [move["pp"] for move in self.opponent_move_data]
 
+        # RESET TRACKING
+        self.last_action = None
+        self.repeat_count = 0
+
         return self._get_obs()
 
+
+
     def _get_obs(self):
+        player_type_id = self.type_to_id[self.player_type]
+        opponent_type_id = self.type_to_id[self.opponent_type]
+        opponent_name_id = self.name_to_id[self.opponent_name]
+
         obs = np.array([
-            self.player_hp,
-            self.opponent_hp,
+            self.player_hp / self.player_max_hp,
+            self.opponent_hp / self.opponent_max_hp,
+
+            player_type_id / len(self.type_to_id),
+            opponent_type_id / len(self.type_to_id),
+
+            opponent_name_id / len(self.name_to_id),
+
             self.current_pp[0] / self.move_data[0]["pp"],
             self.current_pp[1] / self.move_data[1]["pp"],
             self.current_pp[2] / self.move_data[2]["pp"],
             self.current_pp[3] / self.move_data[3]["pp"],
         ], dtype=np.float32)
 
-        # Safety clamp
-        obs = np.clip(obs, 0, 1)
+        return np.clip(obs, 0, 1)
 
-        return obs
 
 
 
@@ -125,6 +204,15 @@ class PokemonEnv(gym.Env):
             if np.random.rand() < move["accuracy"]:
                 damage = move["power"] * 0.2 * effectiveness
                 player_hit = True
+
+                if self.verbose:
+                    if effectiveness == 0:
+                        print(f"{move_name} has no effect!")
+                    elif effectiveness > 1.0:
+                        print(f"{move_name} was super effective!")
+                    elif effectiveness < 1.0:
+                        print(f"{move_name} is not very effective...")
+
             else:
                 damage = 0
                 player_hit = False
@@ -164,6 +252,15 @@ class PokemonEnv(gym.Env):
             if np.random.rand() < opponent_move["accuracy"]:
                 opp_damage = opponent_move["power"] * 0.2 * opp_effectiveness
                 opponent_hit = True
+
+                if self.verbose:
+                    if opp_effectiveness == 0:
+                        print(f"{opp_move_name} has no effect!")
+                    elif opp_effectiveness > 1.0:
+                        print(f"{opp_move_name} was super effective!")
+                    elif opp_effectiveness < 1.0:
+                        print(f"{opp_move_name} is not very effective...")
+
             else:
                 opp_damage = 0
                 opponent_hit = False
@@ -180,6 +277,18 @@ class PokemonEnv(gym.Env):
         # Rewarding -----------------------------------------------------------------------------------------
         # Base Reward
         reward = damage - opp_damage
+
+        # Encourage move variety / punish repetition 
+        if self.last_action is not None:
+            if action == self.last_action:
+                self.repeat_count += 1
+                reward -= 10 * self.repeat_count  # increasing penalty
+            else:
+                reward += 15  # small reward for switching moves
+                self.repeat_count = 0
+
+        self.last_action = action
+
 
         # Encourage type advantage
         if 'effectiveness' in locals():
@@ -211,4 +320,3 @@ class PokemonEnv(gym.Env):
             obs = np.nan_to_num(obs)
 
         return obs, reward, self.done, info
-

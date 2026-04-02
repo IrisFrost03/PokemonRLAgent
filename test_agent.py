@@ -20,11 +20,10 @@ for ep in range(episodes):
         print(f"Turn {turn}: {env.player_name} used {info['player_move']}!")
         print(f"Opponent {env.opponent_name} used {info['opponent_move']}!")
 
-        # ATTACK MISSED MESSAGE
-        if info["player_hit"]:
-            print(f"{env.player_name} used {info['player_move']}!")
-        else:
+        if not info["player_hit"]:
             print(f"{env.player_name}'s attack missed!")
+        if not info["opponent_hit"]:
+            print(f"{env.opponent_name}'s attack missed!")
 
 
 
