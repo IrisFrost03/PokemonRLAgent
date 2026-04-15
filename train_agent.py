@@ -9,7 +9,7 @@ model = PPO("MlpPolicy", env, verbose=1, device="cpu")
 
 # Step 3: Train the agent
 print("Training started...")
-model.learn(total_timesteps=300000)  # I DID increase this later
+model.learn(total_timesteps=50000)  # I DID increase this later
 
 # Step 4: Save the trained agent
 model.save("pokemon_agent")

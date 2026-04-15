@@ -9,6 +9,6 @@ Features:
 - Reward-based learning
 
 File Breakdown-------------
-Training File: python train_agent.py
-Test/Demo File: python test_agent.py
-Environment File: 
+- Training File: python train_agent.py
+- Test/Demo File: python test_agent.py
+- Environment File: pokemon_env.py

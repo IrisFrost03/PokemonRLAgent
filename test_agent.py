@@ -17,27 +17,22 @@ for ep in range(episodes):
         action, _states = model.predict(obs)
         obs, reward, done, info = env.step(action)
         total_reward += reward
-        print(f"Turn {turn}: {env.player_name} used {info['player_move']}!")
-        print(f"Opponent {env.opponent_name} used {info['opponent_move']}!")
 
-        if not info["player_hit"]:
-            print(f"{env.player_name}'s attack missed!")
-        if not info["opponent_hit"]:
-            print(f"{env.opponent_name}'s attack missed!")
-
-
-
-
+        print(f"\nTurn {turn}:")
+        for message in info["battle_log"]:
+            print(message)
 
         #ADDED A PRETTY HP BAR :3
         def hp_bar(hp):
             bars = int(hp * 20)
             return "[" + "#" * bars + "-" * (20 - bars) + "]"
-        print(f"{env.player_name}: {hp_bar(obs[0])} {obs[0]:.2f}")
-        print(f"{env.opponent_name}: {hp_bar(obs[1])} {obs[1]:.2f}")
+        if not done:  # Only print HP bar if battle is still going
+            print(f"{env.player_name}: {hp_bar(obs[0])} {obs[0]:.2f}")
+            print(f"{env.opponent_name}: {hp_bar(obs[1])} {obs[1]:.2f}")
 
         turn += 1
         time.sleep(0.2) #Lowered the pause timing for training/testing purposes
+
     
     if env.player_hp > 0:
         print(f"{env.player_name} wins!")
