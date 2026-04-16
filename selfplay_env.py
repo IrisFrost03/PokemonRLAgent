@@ -265,33 +265,56 @@ class SelfPlayEnv(PokemonEnv):
         self.player_hp  = max(self.player_hp, 0)
         self.opponent_hp = max(self.opponent_hp, 0)
 
-        # Rewards (identical to base env) -------------------------------------
+        # Rewarding -----------------------------------------------------------------------------------------
+        
+        
+        # Base Reward: damage dealt minus damage taken (normalized by max HP)
         reward += 0.1 * ((damage / self.opponent_max_hp) - (opp_damage / self.player_max_hp))
 
+        # --- INTRINSIC REWARD (NOVELTY) --------------------
+        state_key = self._get_state_key()
+        state_action_key = (state_key, int(action))
+
+        # Update count
+        if state_action_key not in self.state_action_counts:
+            self.state_action_counts[state_action_key] = 0
+
+        self.state_action_counts[state_action_key] += 1
+
+        # Compute novelty bonus
+        intrinsic_reward = 1.0 / np.sqrt(self.state_action_counts[state_action_key])
+
+        # Add to total reward (scaled!)
+        reward += self.intrinsic_beta * intrinsic_reward
+
+        # Encourage move variety / punish repetition
         if self.last_action is not None:
             if action == self.last_action:
                 self.repeat_count += 1
-                reward -= 10 * self.repeat_count
+                reward -= 2 * self.repeat_count  # increasing penalty
             else:
-                reward += 15
+                reward += 5  # small reward for switching moves
                 self.repeat_count = 0
 
         self.last_action = action
 
+        # Encourage type advantage
         if 'effectiveness' in locals():
             if effectiveness > 1.0:
-                reward += 0.5
+                reward += 0.3
             elif effectiveness < 1.0:
                 reward -= 0.2
 
+        # Reward for opponent being statused (passive pressure)
         if self.opponent_status is not None:
             reward += 0.2
 
+        # Win / Lose
         if self.player_hp <= 0:
-            reward -= 20
+            reward -= 25
             self.done = True
         elif self.opponent_hp <= 0:
-            reward += 20
+            reward += 25
             self.done = True
 
         info = {
